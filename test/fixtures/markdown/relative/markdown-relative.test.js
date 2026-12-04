@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest'
+import path from 'path'
 import { linkspector } from './linkspector.js'
 
 let cmd = {
@@ -6,9 +7,7 @@ let cmd = {
 }
 
 test('linkspector should check relative links in Markdown file', async () => {
-  let hasErrorLinks = false
-  let currentFile = '' // Variable to store the current file name
-  let results = [] // Array to store the results if json is true
+  let results = []
 
   for await (const item of linkspector(
     './test/fixtures/markdown/relative/.relativeTest.yml',
@@ -16,33 +15,57 @@ test('linkspector should check relative links in Markdown file', async () => {
   )) {
     if (item.type === 'meta') continue
     const { file, result } = item
-    currentFile = file
     for (const linkStatusObj of result) {
-      if (cmd.json) {
-        results.push({
-          file: currentFile,
-          link: linkStatusObj.link,
-          status_code: linkStatusObj.status_code,
-          line_number: linkStatusObj.line_number,
-          position: linkStatusObj.position,
-          status: linkStatusObj.status,
-          error_message: linkStatusObj.error_message,
-        })
-      }
-      if (linkStatusObj.status === 'error') {
-        hasErrorLinks = true
-      }
+      results.push({
+        file,
+        link: linkStatusObj.link,
+        status: linkStatusObj.status,
+      })
     }
   }
 
-  expect(hasErrorLinks).toBe(true)
-  expect(results.length).toBe(8)
-  expect(results[0].status).toBe('alive')
-  expect(results[1].status).toBe('alive')
-  expect(results[2].status).toBe('alive')
-  expect(results[3].status).toBe('alive')
-  expect(results[4].status).toBe('alive')
-  expect(results[5].status).toBe('alive')
-  expect(results[6].status).toBe('error')
-  expect(results[7].status).toBe('error')
+  const dir = path.join('test', 'fixtures', 'markdown', 'relative')
+  const relative1 = path.join(dir, 'relative1.md')
+  const relative2 = path.join(dir, 'relative2.md')
+  expect(results).toHaveLength(8)
+  expect(results).toEqual(
+    expect.arrayContaining([
+      {
+        file: relative1,
+        link: '#relative-1-heading-level-two',
+        status: 'alive',
+      },
+      {
+        file: relative1,
+        link: 'relative2.md#custom-id-level-two',
+        status: 'alive',
+      },
+      {
+        file: relative1,
+        link: 'relative2.md#custom-id-level-three',
+        status: 'alive',
+      },
+      {
+        file: relative1,
+        link: 'relative3.md#relative-3-heading-level-one',
+        status: 'error',
+      },
+      { file: relative1, link: '#broken-section', status: 'error' },
+      {
+        file: relative2,
+        link: 'relative1.md#relative-1-heading-level-one',
+        status: 'alive',
+      },
+      {
+        file: relative2,
+        link: 'relative1.md#relative-1-heading-level-two',
+        status: 'alive',
+      },
+      {
+        file: relative2,
+        link: 'relative1.md#relative-1-heading-level-three',
+        status: 'alive',
+      },
+    ])
+  )
 })
