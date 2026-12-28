@@ -510,6 +510,8 @@ httpHeaders:
       Authorization: ${AUTH_TOKEN}
 ```
 
+The headers are sent to each `url` and the paths below it, on the same scheme, host, and port. For example, `https://example.com/docs` covers `https://example.com/docs/setup`, but not `https://example.com/blog` or `http://example.com/docs`. If a link redirects to a URL that isn't covered, the headers aren't sent there. If several entries cover a URL, the first one is used.
+
 ### Follow redirects
 
 ```yaml
