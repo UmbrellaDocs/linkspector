@@ -2,13 +2,12 @@ import { execSync } from 'child_process'
 import { readFileSync } from 'fs'
 import path from 'path'
 import { load as yamlLoad } from 'js-yaml'
-import puppeteer from 'puppeteer'
 import { validateConfig } from './lib/validate-config.js'
 import { prepareFilesList } from './lib/prepare-file-list.js'
-import { extractMarkdownHyperlinks } from './lib/extract-markdown-hyperlinks.js'
+import { MarkdownFiles } from './lib/markdown-files.js'
 import { extractAsciiDocLinks } from './lib/extract-asciidoc-comprehensive.js'
 import { getUniqueLinks } from './lib/get-unique-links.js'
-import { checkHyperlinks } from './lib/batch-check-links.js'
+import { checkHyperlinks, createUrlChecker } from './lib/batch-check-links.js'
 import { updateLinkStatusObj } from './lib/update-linkstatus-obj.js'
 
 // Function to replace placeholders with environment variables
@@ -31,14 +30,43 @@ function isGitInstalled() {
   }
 }
 
+// Number of files to process at the same time
+const FILE_CONCURRENCY = 20
+
+// Run fn on up to `limit` items at a time, and yield the results in the order
+// of the items. A slow item doesn't stop the items after it from starting.
+async function* mapInOrder(items, limit, fn) {
+  const results = items.map(() => Promise.withResolvers())
+  // The loop below reports a failure when it gets to it
+  results.forEach(({ promise }) => promise.catch(() => {}))
+
+  let next = 0
+  let stopped = false
+  async function work() {
+    while (!stopped && next < items.length) {
+      const index = next++
+      try {
+        results[index].resolve(await fn(items[index]))
+      } catch (error) {
+        results[index].reject(error)
+      }
+    }
+  }
+  for (let i = 0; i < limit; i++) work()
+
+  try {
+    for (let i = 0; i < results.length; i++) {
+      const result = await results[i].promise
+      results[i] = null // Let go of results that have been used
+      yield result
+    }
+  } finally {
+    stopped = true
+  }
+}
+
 // Process a single file and return its results
-async function processFile(
-  file,
-  config,
-  urlCache,
-  getBrowser,
-  fetchSkipDomains
-) {
+async function processFile(file, config, urlChecker, markdownFiles) {
   const relativeFilePath = path.relative(process.cwd(), file)
   const fileExtension = path.extname(file).substring(1).toLowerCase()
 
@@ -54,8 +82,7 @@ async function processFile(
     astNodes = extracted.links
     anchorCount = extracted.anchorCount
   } else {
-    const fileContent = readFileSync(file, 'utf8')
-    const extracted = extractMarkdownHyperlinks(fileContent, config)
+    const extracted = await markdownFiles.load(file)
     astNodes = extracted.links
     anchorCount = extracted.anchorCount
   }
@@ -64,7 +91,7 @@ async function processFile(
 
   const linkStatus = await checkHyperlinks(
     uniqueLinks,
-    { ...config, urlCache, getBrowser, fetchSkipDomains },
+    { ...config, urlChecker, markdownFiles },
     file
   )
 
@@ -186,65 +213,27 @@ export async function* linkspector(configFile, cmd) {
     filesToCheck = modifiedFilesToCheck
   }
 
-  // Global URL cache shared across all files
-  const urlCache = new Map()
-
-  // Domain skip-list: domains that fail fetch but succeed with Puppeteer
-  const fetchSkipDomains = new Set()
-
-  // Lazy browser launch — only created when first needed by Puppeteer pass
-  let browser = null
-  let browserPromise = null
-
-  function getBrowser() {
-    if (!browserPromise) {
-      const launchArgs = ['--disable-features=DialMediaRouteProvider']
-      if (config.ignoreSslErrors) {
-        launchArgs.push('--ignore-certificate-errors')
-      }
-      // Running Chrome as root requires --no-sandbox (common in containers)
-      if (process.getuid && process.getuid() === 0) {
-        launchArgs.push('--no-sandbox')
-      }
-      browserPromise = puppeteer
-        .launch({
-          headless: 'new',
-          args: launchArgs,
-        })
-        .then((b) => {
-          browser = b
-          return b
-        })
-    }
-    return browserPromise
-  }
+  // Shared by all files, so that each URL is requested once and each Markdown
+  // file is parsed once
+  const urlChecker = createUrlChecker(config)
+  const markdownFiles = new MarkdownFiles(config)
 
   try {
     // Yield metadata so consumers know total file count upfront
     yield { type: 'meta', totalFiles: filesToCheck.length }
 
-    // Process files in parallel batches
-    const fileConcurrency = 5
-    for (let i = 0; i < filesToCheck.length; i += fileConcurrency) {
-      const batch = filesToCheck.slice(i, i + fileConcurrency)
-      const results = await Promise.all(
-        batch.map((file) =>
-          processFile(file, config, urlCache, getBrowser, fetchSkipDomains)
-        )
-      )
-
-      for (const result of results) {
-        yield {
-          type: 'file',
-          file: result.file,
-          result: result.result,
-          anchorCount: result.anchorCount,
-        }
+    const results = mapInOrder(filesToCheck, FILE_CONCURRENCY, (file) =>
+      processFile(file, config, urlChecker, markdownFiles)
+    )
+    for await (const result of results) {
+      yield {
+        type: 'file',
+        file: result.file,
+        result: result.result,
+        anchorCount: result.anchorCount,
       }
     }
   } finally {
-    if (browser) {
-      await browser.close()
-    }
+    await urlChecker.close()
   }
 }

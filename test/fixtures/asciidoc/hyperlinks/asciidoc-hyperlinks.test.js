@@ -45,8 +45,11 @@ test('linkspector should check hyperlinks in AsciiDoc files', async () => {
 
   expect(hasErrorLinks).toBe(true)
   expect(results.length).toBe(4)
-  expect(results[0].status).toBe('alive')
-  expect(results[1].status).toBe('error')
-  expect(results[2].status).toBe('error')
-  expect(results[3].status).toBe('alive')
+  // Links on the same line are in the order of the source
+  expect(results.map(({ link, status }) => [link, status])).toEqual([
+    ['http://www.yttftfftx.com', 'error'],
+    ['http://www.google.com', 'alive'],
+    ['http://www.yttftfftx.com', 'error'],
+    ['http://www.google.com', 'alive'],
+  ])
 })

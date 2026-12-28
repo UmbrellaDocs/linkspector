@@ -338,26 +338,27 @@ useGitIgnore: true
 
 ### Configuration options
 
-| Option                                            | Description                                            | Required                   |
-| ------------------------------------------------- | ------------------------------------------------------ | -------------------------- |
-| [`files`](#files-to-check)                        | Files to check for broken links                        | Yes, if `dirs` is not set  |
-| [`dirs`](#directories-to-search)                  | Directories to search for files                        | Yes, if `files` is not set |
-| [`excludedFiles`](#excluded-files)                | Files to skip                                          | No                         |
-| [`excludedDirs`](#excluded-directories)           | Directories to skip                                    | No                         |
-| [`fileExtensions`](#file-extensions)              | File extensions to check (default: `['md']`)           | No                         |
-| [`baseUrl`](#base-url)                            | Base URL for relative links                            | No                         |
-| [`ignorePatterns`](#ignore-patterns)              | Regex patterns for URLs to skip                        | No                         |
-| [`replacementPatterns`](#replacement-patterns)    | Regex find/replace for URLs before checking            | No                         |
-| [`aliveStatusCodes`](#alive-status-codes)         | Additional HTTP status codes considered valid          | No                         |
-| [`useGitIgnore`](#use-gitignore)                  | Respect `.gitignore` rules (default: `true`)           | No                         |
-| [`modifiedFilesOnly`](#check-modified-files-only) | Only check git-modified files                          | No                         |
-| [`httpHeaders`](#http-headers)                    | Custom HTTP headers per domain                         | No                         |
-| [`followRedirects`](#follow-redirects)            | Follow HTTP redirects (default: `true`)                | No                         |
-| [`timeout`](#timeout)                             | Request timeout in ms (default: `30000`)               | No                         |
-| [`retryCount`](#retry-count)                      | Retry attempts with exponential backoff (default: `3`) | No                         |
-| [`userAgent`](#user-agent)                        | Custom User-Agent string                               | No                         |
-| [`ignoreSslErrors`](#ignore-ssl-errors)           | Skip SSL certificate validation                        | No                         |
-| [`checkGithubArchived`](#check-github-archived)   | Warn about archived GitHub repos                       | No                         |
+| Option                                                      | Description                                                                         | Required                   |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------- | -------------------------- |
+| [`files`](#files-to-check)                                  | Files to check for broken links                                                     | Yes, if `dirs` is not set  |
+| [`dirs`](#directories-to-search)                            | Directories to search for files                                                     | Yes, if `files` is not set |
+| [`excludedFiles`](#excluded-files)                          | Files to skip                                                                       | No                         |
+| [`excludedDirs`](#excluded-directories)                     | Directories to skip                                                                 | No                         |
+| [`fileExtensions`](#file-extensions)                        | File extensions to check (default: `['md']`)                                        | No                         |
+| [`baseUrl`](#base-url)                                      | Base URL for relative links                                                         | No                         |
+| [`ignorePatterns`](#ignore-patterns)                        | Regex patterns for URLs to skip                                                     | No                         |
+| [`replacementPatterns`](#replacement-patterns)              | Regex find/replace for URLs before checking                                         | No                         |
+| [`aliveStatusCodes`](#alive-status-codes)                   | Additional HTTP status codes considered valid                                       | No                         |
+| [`useGitIgnore`](#use-gitignore)                            | Respect `.gitignore` rules (default: `true`)                                        | No                         |
+| [`modifiedFilesOnly`](#check-modified-files-only)           | Only check git-modified files                                                       | No                         |
+| [`httpHeaders`](#http-headers)                              | Custom HTTP headers per domain                                                      | No                         |
+| [`followRedirects`](#follow-redirects)                      | Follow HTTP redirects (default: `true`)                                             | No                         |
+| [`timeout`](#timeout)                                       | Request timeout in ms (default: `30000`)                                            | No                         |
+| [`retryCount`](#retry-count)                                | Retry attempts with exponential backoff (default: `3`)                              | No                         |
+| [`userAgent`](#user-agent)                                  | Custom User-Agent string                                                            | No                         |
+| [`ignoreSslErrors`](#ignore-ssl-errors)                     | Skip SSL certificate validation                                                     | No                         |
+| [`checkGithubArchived`](#check-github-archived)             | Warn about archived GitHub repos                                                    | No                         |
+| [`confirmNotFoundInBrowser`](#confirm-not-found-in-browser) | Open links that return 404 or 410 in Chrome before reporting them (default: `true`) | No                         |
 
 ### Inline ignore comments
 
@@ -559,6 +560,15 @@ When enabled, Linkspector checks whether GitHub repository links point to archiv
 Uses the [GitHub API](https://docs.github.com/en/rest/repos/repos#get-a-repository) and requires a `GITHUB_TOKEN` for large repos (see [GitHub Token](#github-token) below).
 
 You can also enable this via the `--check-archived` CLI flag without modifying your config file.
+
+### Confirm not found in browser
+
+```yaml
+confirmNotFoundInBrowser: false
+```
+
+- `true` (default): Opens links that return 404 or 410 in headless Chrome before reporting them, because some sites return these codes to anything that isn't a browser.
+- `false`: Reports these links as broken right away. This is faster when you have many broken links. Linkspector still uses Chrome for other failures, such as 403 and 429.
 
 ### GitHub Token
 
