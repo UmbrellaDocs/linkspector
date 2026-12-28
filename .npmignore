@@ -13,6 +13,9 @@ Dockerfile.*
 # Build scripts
 scripts/
 
+# Source of lib/markdown-parser-wasm.js
+parser/
+
 # Config
 .prettierrc.json
 vite.config.ts

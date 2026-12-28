@@ -39,6 +39,7 @@
   "scripts": {
     "prettier:check": "npx prettier --check .",
     "prettier:format": "npx prettier --write .",
+    "build:parser": "node scripts/build-parser.mjs && prettier --write lib/markdown-parser-wasm.js",
     "build:binary": "node scripts/build-binary.mjs",
     "build:binary:bun": "bun scripts/build-bun.mjs",
     "test": "vitest --run --testTimeout=60000 --hookTimeout=60000",
@@ -65,18 +66,19 @@
     "joi": "^18.3.2",
     "js-yaml": "^5.5.0",
     "kleur": "^4.1.5",
+    "mdast-util-gfm-autolink-literal": "^2.0.1",
     "ora": "^10.0.0",
     "puppeteer": "^26.0.0",
     "react": "^19.3.1",
-    "remark-gfm": "^4.0.1",
-    "remark-parse": "^11.0.0",
-    "unified": "^11.0.5",
     "unist-util-visit": "^5.2.0"
   },
   "devDependencies": {
     "esbuild": "^0.28.2",
     "postject": "^1.0.0-alpha.6",
     "prettier": "^3.10.2",
+    "remark-gfm": "^4.0.1",
+    "remark-parse": "^11.0.0",
+    "unified": "^11.0.5",
     "vite": "^8.4.1",
     "vitest": "^5.1.2"
   }

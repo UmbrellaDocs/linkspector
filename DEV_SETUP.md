@@ -40,6 +40,18 @@ After ensuring you have Node.js installed, follow these steps to set up your dev
 
    This command will download and install all the required packages specified in the `package.json` file.
 
+## Markdown parser
+
+Linkspector parses Markdown with [Comrak](https://github.com/kivikakk/comrak), a Rust library, compiled to WebAssembly. The result is in `lib/markdown-parser-wasm.js`, so you don't need Rust unless you change the files in `parser/`.
+
+To build the parser, install [rustup](https://rustup.rs), and run:
+
+```bash
+npm run build:parser
+```
+
+Commit the files that change in `lib/`.
+
 ## Contributing
 
 You are now set up to contribute to the project! Follow the [Contributing Guidelines](CONTRIBUTING.md) for information on reporting issues, submitting pull requests, and more.
