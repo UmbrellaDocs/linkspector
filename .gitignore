@@ -137,3 +137,6 @@ sea-config.json
 
 # Linkspector
 .linkspector.yml
+
+# Rust
+parser/target/

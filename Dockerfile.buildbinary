@@ -30,6 +30,7 @@ COPY scripts/ scripts/
 RUN bun scripts/build-bun.mjs
 
 # --- Stage 2: Output the binary ---
-# Using scratch so `docker build -o` exports just the binary
+# Using scratch so `docker build -o` exports just the binary and its licenses
 FROM scratch
 COPY --from=builder /build/dist/linkspector /linkspector
+COPY --from=builder /build/lib/markdown-parser-licenses.txt /markdown-parser-licenses.txt

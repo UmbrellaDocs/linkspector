@@ -216,7 +216,7 @@ export async function* linkspector(configFile, cmd) {
   // Shared by all files, so that each URL is requested once and each Markdown
   // file is parsed once
   const urlChecker = createUrlChecker(config)
-  const markdownFiles = new MarkdownFiles(config, filesToCheck)
+  const markdownFiles = new MarkdownFiles(config)
 
   try {
     // Yield metadata so consumers know total file count upfront
@@ -234,6 +234,6 @@ export async function* linkspector(configFile, cmd) {
       }
     }
   } finally {
-    await Promise.all([urlChecker.close(), markdownFiles.close()])
+    await urlChecker.close()
   }
 }

@@ -1,0 +1,20 @@
+[package]
+name = "linkspector-parser"
+version = "0.0.0"
+description = "Finds links, headings, and HTML in Markdown for Linkspector"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+comrak = { version = "=1.5.0", default-features = false }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,33 @@
+name: Check the Markdown parser
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'parser/**'
+      - 'lib/markdown-parser-wasm.js'
+      - 'scripts/build-parser.mjs'
+      - '.github/workflows/parser.yml'
+  pull_request:
+    branches:
+      - main
+    paths:
+      - 'parser/**'
+      - 'lib/markdown-parser-wasm.js'
+      - 'scripts/build-parser.mjs'
+      - '.github/workflows/parser.yml'
+
+jobs:
+  parser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      # Checks that the committed WebAssembly is what parser/ builds
+      - run: node scripts/build-parser.mjs --check
