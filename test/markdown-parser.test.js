@@ -26,6 +26,7 @@ function summarize(tree, text) {
         title: node.title ?? null,
         start: start && `${start.line}:${start.column}`,
         end: end && `${end.line}:${end.column}`,
+        offsets: start && [start.offset, end.offset],
       })
     } else if (node.type === 'heading') {
       headings++
@@ -67,6 +68,11 @@ describe('parseMarkdown', () => {
     ['bare email addresses', 'a@b.com. mail c.d@e.org! f@g\n'],
     ['addresses in brackets', '[a@b.com] {https://c.com} "https://d.com"\n'],
     ['bare URLs next to brackets', '* Atom[http://a.com/b]\n'],
+    ['schemes in uppercase', 'HTTPS://a.com/b (HtTp://c.com) FTP://d.com\n'],
+    [
+      'the same in a heading or a link',
+      '# HTTPS://a.com\n\n[b](HTTPS://c.com)\n',
+    ],
     ['bare URLs of other types', 'ftp://a.com/b ssh://git@c.com/d e://f\n'],
     ['the same in a heading', '# ftp://a.com/b ssh://git@c.com/d\n'],
     ['wide characters', 'é中😀 [a](b) 😀 https://c.com/é ![😀](d)\n'],
@@ -101,7 +107,7 @@ describe('parseMarkdown', () => {
   })
 
   it('should give the same result as remark for the files in this repository', () => {
-    const files = [root, path.join(root, 'test')].flatMap((dir) =>
+    const files = [root, path.join(root, 'test', 'fixtures')].flatMap((dir) =>
       readdirSync(dir, { recursive: dir !== root })
         .filter((file) => file.endsWith('.md'))
         .map((file) => path.join(dir, file))
@@ -125,11 +131,44 @@ describe('parseMarkdown', () => {
     ])
   })
 
-  it('should not slow down on long lines', () => {
-    const { children } = parseMarkdown('[a](b) '.repeat(20000))
-    expect(children).toHaveLength(20000)
-    expect(children.at(-1).position.start.column).toBe(19999 * 7 + 1)
+  it('should keep the text in links', () => {
+    const text = '[Mail *us* `now`](mailto:a@b.com) https://c.com\n'
+    const getText = (node) =>
+      node.children ? node.children.map(getText) : node.value
+    const getLinks = (tree) => {
+      const links = []
+      visit(tree, 'link', (node) => {
+        links.push(getText(node))
+      })
+      return links
+    }
+    const links = getLinks(parseMarkdown(text))
+    expect(links).toEqual([['Mail ', ['us'], ' ', 'now'], ['https://c.com']])
+    expect(links).toEqual(getLinks(remark(text)))
   })
+
+  // This takes much longer than the limit if each position is counted from the
+  // start of the line
+  it.each([
+    ['links', '', '[a](b) ', 100000],
+    ['images in links', '', '[![a](b)](c) ', 100000],
+    ['links in a heading', '# ', '[é😀](b) ', 1000],
+  ])(
+    'should find the position of %s on a long line',
+    (_, start, link, count) => {
+      const links = []
+      visit(parseMarkdown(start + link.repeat(count)), 'link', (node) => {
+        links.push(node.position.start.column)
+      })
+      expect(links).toEqual(
+        Array.from(
+          { length: count },
+          (_, i) => start.length + i * link.length + 1
+        )
+      )
+    },
+    10000
+  )
 
   it('should work after a document that is nested too deeply', () => {
     const deep = `# ${'*'.repeat(20000)}a${'*'.repeat(20000)}\n`

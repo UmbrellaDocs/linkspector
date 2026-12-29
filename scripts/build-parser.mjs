@@ -118,6 +118,10 @@ while (queue.length > 0) {
 }
 included.delete(metadata.resolve.root)
 
+// Comrak's build script copies the data in this library into Comrak
+const entities = metadata.packages.find(({ name }) => name === 'entities')
+included.add(entities.id)
+
 const sections = [...included]
   .map((id) => packages.get(id))
   .sort((a, b) => (a.name < b.name ? -1 : 1))

@@ -3,6 +3,7 @@
 //!
 //! - links, images, and definitions, with their positions
 //! - headings, with the text that their anchors are made from
+//! - the text in links
 //! - HTML, for anchors and for comments that turn checking off
 //! - text that may have a URL or an email address that Comrak didn't link
 //!
@@ -81,7 +82,6 @@ fn to_json(text: &str) -> String {
     };
     let mut writer = Writer {
         lines: Lines::new(text),
-        is_in_heading: false,
         json: String::from(r#"{"type":"root","children":["#),
     };
     writer.write_blocks(root);
@@ -105,7 +105,7 @@ fn may_have_autolink(text: &str) -> bool {
 struct Lines<'t> {
     text: &'t str,
     starts: Vec<(usize, usize)>,
-    /// The last point that `point` converted, to continue from: its line, and
+    /// The last point that `point` converted, to count from: its line, and
     /// its distance from the start of the line in bytes and in code units.
     last: (usize, usize, usize),
 }
@@ -144,13 +144,22 @@ impl<'t> Lines<'t> {
             return (1, 0);
         };
         let end = self.text.floor_char_boundary(start + bytes) - start;
-        let (from, mut before) = match self.last {
-            (last_line, last_bytes, last_units) if last_line == line && last_bytes <= end => {
+        // Count from the last point if it is closer than the start of the line,
+        // so that a long line isn't read again for each point on it
+        let (from, from_units) = match self.last {
+            (last_line, last_bytes, last_units)
+                if last_line == line && last_bytes.abs_diff(end) < end =>
+            {
                 (last_bytes, last_units)
             }
             _ => (0, 0),
         };
-        before += self.text[start + from..start + end].encode_utf16().count();
+        let count = |from, to| self.text[start + from..start + to].encode_utf16().count();
+        let before = if from <= end {
+            from_units + count(from, end)
+        } else {
+            from_units - count(end, from)
+        };
         self.last = (line, end, before);
         (before + 1, units + before)
     }
@@ -158,7 +167,6 @@ impl<'t> Lines<'t> {
 
 struct Writer<'t> {
     lines: Lines<'t>,
-    is_in_heading: bool,
     json: String,
 }
 
@@ -185,9 +193,7 @@ impl<'t> Writer<'t> {
             NodeValue::Heading(_) => {
                 self.start_node("heading");
                 self.write_position(data.sourcepos);
-                self.is_in_heading = true;
                 self.write_children(node);
-                self.is_in_heading = false;
             }
             NodeValue::Link(link) if link.reference.is_some() => {
                 self.start_node("linkReference");
@@ -197,7 +203,7 @@ impl<'t> Writer<'t> {
                 self.start_node("imageReference");
             }
             NodeValue::Link(link) if self.is_unwanted_autolink(&link.url, data.sourcepos) => {
-                // Not "inline", so that JavaScript doesn't link it again
+                // Not another type, so that JavaScript doesn't link it again
                 self.start_node("linkReference");
                 self.write_children(node);
             }
@@ -236,8 +242,7 @@ impl<'t> Writer<'t> {
         true
     }
 
-    /// Writes the contents of a heading or a link. Only the text in headings is
-    /// needed, for their anchors.
+    /// Writes the contents of a heading or a link, with its text.
     fn write_children<'a>(&mut self, parent: Node<'a>) {
         self.json.push_str(r#","children":["#);
         let mut text = String::new();
@@ -264,7 +269,7 @@ impl<'t> Writer<'t> {
     }
 
     fn write_text(&mut self, text: &mut String, position: Sourcepos) {
-        if !text.is_empty() && self.is_in_heading {
+        if !text.is_empty() {
             self.write_literal("text", text);
             self.write_position(position);
             self.json.push('}');
@@ -284,7 +289,10 @@ impl<'t> Writer<'t> {
         if url.starts_with("mailto:") {
             return column > 1 && self.lines.byte(line, column - 1) == Some(b'/');
         }
-        url.contains("://") && !url.starts_with("http://") && !url.starts_with("https://")
+        // Schemes can be in uppercase
+        url.split_once("://").is_some_and(|(scheme, _)| {
+            !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https")
+        })
     }
 
     fn write_inline<'a>(&mut self, node: Node<'a>) {
@@ -295,8 +303,13 @@ impl<'t> Writer<'t> {
             NodeValue::Code(code) => self.write_literal("inlineCode", &code.literal),
             NodeValue::LineBreak => self.start_node("break"),
             NodeValue::FootnoteReference(_) => self.start_node("footnoteReference"),
-            _ => {
-                self.start_node("inline");
+            value => {
+                self.start_node(match value {
+                    NodeValue::Emph(_) => "emphasis",
+                    NodeValue::Strong(_) => "strong",
+                    NodeValue::Strikethrough(_) => "delete",
+                    _ => "inline",
+                });
                 self.write_children(node);
             }
         }
