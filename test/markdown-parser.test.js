@@ -73,8 +73,8 @@ describe('parseMarkdown', () => {
       'the same in a heading or a link',
       '# HTTPS://a.com\n\n[b](HTTPS://c.com)\n',
     ],
-    ['bare URLs of other types', 'ftp://a.com/b ssh://git@c.com/d e://f\n'],
-    ['the same in a heading', '# ftp://a.com/b ssh://git@c.com/d\n'],
+    ['bare URLs of other types', 'ftp://a.com/b ssh://c.com/d e://f\n'],
+    ['the same in a heading', '# ftp://a.com/b ssh://c.com/d\n'],
     ['wide characters', 'é中😀 [a](b) 😀 https://c.com/é ![😀](d)\n'],
     [
       'lists and quotes',
@@ -117,6 +117,16 @@ describe('parseMarkdown', () => {
       expectSameAsRemark(readFileSync(file, 'utf8'))
     }
   })
+
+  // remark finds an email address here
+  it.each(['ssh://git@a.com/b\n', '# git+ssh://git@a.com/b\n'])(
+    'should not find an email address in %j',
+    (text) => {
+      const { links, anchors } = summarize(parseMarkdown(text), text)
+      expect(links).toEqual([])
+      expect(anchors).toEqual(text.startsWith('#') ? ['gitsshgitacomb'] : [])
+    }
+  )
 
   // Comrak follows GitHub here
   it('should keep brackets in bare URLs', () => {
