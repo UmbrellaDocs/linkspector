@@ -45,6 +45,11 @@ describe('httpHeaders', () => {
   let otherSite
   let requests
 
+  const sameSiteRedirects = {
+    fetch: '/fetch/private',
+    browser: '/browser/private',
+  }
+
   // The browser asks for HTML, and fetch() doesn't
   const isBrowser = (req) => req.headers.accept?.includes('text/html')
 
@@ -62,7 +67,7 @@ describe('httpHeaders', () => {
       } else if (target === 'redirect') {
         res.writeHead(302, { Location: `${otherSite}/end` })
       } else if (target === 'same-site') {
-        res.writeHead(302, { Location: `/${kind}/private` })
+        res.writeHead(302, { Location: sameSiteRedirects[kind] })
       } else if (target === 'private' && req.headers['x-token'] !== 'secret') {
         res.writeHead(401)
       }
