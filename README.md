@@ -537,6 +537,8 @@ retryCount: 5
 
 Range: `0`-`10`. Uses exponential backoff (1s, 2s, 4s...) and respects `Retry-After` headers.
 
+Requests that time out are retried once at most. Links whose domain doesn't exist, or whose server refuses the connection, are not retried. In both cases Chrome still tries the link before it is reported.
+
 ### User agent
 
 ```yaml

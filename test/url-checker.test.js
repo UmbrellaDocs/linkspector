@@ -1,6 +1,7 @@
 import http from 'http'
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -124,5 +125,68 @@ describe('createUrlChecker', () => {
     const result = await check('/blocked', { confirmNotFoundInBrowser: false })
     expect(result.status).toBe('alive')
     expect(browser.visits).toEqual([`${baseUrl}/blocked`])
+  })
+
+  describe('when fetch() fails', () => {
+    beforeEach(() => vi.useFakeTimers())
+    afterEach(() => {
+      vi.useRealTimers()
+      vi.restoreAllMocks()
+    })
+
+    function networkError(code) {
+      return new TypeError('fetch failed', {
+        cause: Object.assign(new Error(code), { code }),
+      })
+    }
+
+    function refusedOnAllAddresses() {
+      const { cause } = networkError('ECONNREFUSED')
+      return new TypeError('fetch failed', {
+        cause: new AggregateError([cause, cause]),
+      })
+    }
+
+    it.each([
+      ['a domain that does not exist', networkError('ENOTFOUND'), 1],
+      ['a refused connection', networkError('ECONNREFUSED'), 1],
+      ['a connection refused on all addresses', refusedOnAllAddresses(), 1],
+      ['a connection timeout', networkError('UND_ERR_CONNECT_TIMEOUT'), 2],
+      ['a connection reset', networkError('ECONNRESET'), 4],
+    ])(
+      'should limit the attempts for %s, then use the browser',
+      async (_, error, attempts) => {
+        const fetchMock = vi.spyOn(globalThis, 'fetch').mockRejectedValue(error)
+        const result = check('/ok', { retryCount: 3 })
+        await vi.runAllTimersAsync()
+
+        expect((await result).status).toBe('alive')
+        expect(fetchMock).toHaveBeenCalledTimes(attempts)
+        expect(browser.visits).toHaveLength(1)
+      }
+    )
+
+    it('should retry once when a server never answers', async () => {
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(
+        (_, { signal }) =>
+          new Promise((_, reject) => {
+            signal.addEventListener('abort', () => reject(signal.reason))
+          })
+      )
+      const result = check('/ok', { retryCount: 3 })
+      await vi.runAllTimersAsync()
+
+      await result
+      expect(fetchMock).toHaveBeenCalledTimes(2)
+      expect(browser.visits).toHaveLength(1)
+    })
+
+    it('should not leave a timer running after a failure', async () => {
+      vi.spyOn(globalThis, 'fetch').mockRejectedValue(
+        networkError('ECONNREFUSED')
+      )
+      await check('/ok')
+      expect(vi.getTimerCount()).toBe(0)
+    })
   })
 })
