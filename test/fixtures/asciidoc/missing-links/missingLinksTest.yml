@@ -1,0 +1,5 @@
+dirs:
+  - ./test/fixtures/asciidoc/missing-links/
+fileExtensions:
+  - asciidoc
+useGitIgnore: true
