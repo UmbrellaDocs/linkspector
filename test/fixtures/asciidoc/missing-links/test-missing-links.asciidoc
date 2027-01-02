@@ -1,0 +1,14 @@
+= Missing Links Test
+
+[[test-missing.png]]
+== Present Anchor
+
+link:nested/nested-missing.asciidoc[nested-missing]
+link:existing.asciidoc[existing-file]
+image::test-missing.png[test-missing]
+image:inline-missing.png[inline-missing]
+<<test-missing.png>>
+<<test-missing-missing.png>>
+<<existing.asciidoc#valid-anchor>>
+<<existing.asciidoc#missing-anchor>>
+xref:missing-xref[missing-xref]

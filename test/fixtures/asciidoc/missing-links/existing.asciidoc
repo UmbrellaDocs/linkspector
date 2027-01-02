@@ -1,0 +1,6 @@
+= Existing Document
+
+[[valid-anchor]]
+== Valid Section
+
+Content here.
